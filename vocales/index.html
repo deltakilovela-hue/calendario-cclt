@@ -87,6 +87,7 @@ try{ var t = localStorage.getItem('vocales-theme'); if(t === 'dark' || t === 'li
   .hero .multi{ margin-top:8px; display:flex; flex-direction:column; gap:2px; }
   .hero .btn-row{ display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
 
+  .wa-note{ margin:8px 0 0; font-size:12px; color:var(--muted); }
   .actions{ display:flex; gap:8px; margin:0 0 18px; }
   .btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:12px; padding:10px 14px; font-size:14px; font-weight:600; cursor:pointer; text-decoration:none; }
   .btn.wa{ background:#1f8f52; border-color:#1f8f52; color:#fff; }
@@ -227,10 +228,47 @@ try{ var t = localStorage.getItem('vocales-theme'); if(t === 'dark' || t === 'li
   function daysUntil(c){ return Math.round((nextOcc(c) - today()) / 86400000); }
   function whenText(n){ return n === 0 ? '¡Hoy!' : n === 1 ? 'Mañana' : 'En ' + n + ' días'; }
   function firstName(n){ return n.split(' ')[0]; }
-  function waLink(c){
-    var msg = '¡Muchas felicidades, ' + firstName(c.nombre) + '! 🎂🎉 Que tengas un día increíble y lleno de cariño. Un abrazo de parte de todo el equipo de vocales de 1° de Secundaria.';
-    return 'https://wa.me/?text=' + encodeURIComponent(msg);
+  /* Mensajes de felicitación: se arman al azar con 3 partes (más de 1,000
+     combinaciones), así cada vocal que usa el botón manda un mensaje distinto. */
+  var SALUDOS = [
+    '¡Feliz cumpleaños, {n}! 🎂', '¡Muchas felicidades, {n}! 🎉', '¡Hoy es tu día, {n}! 🥳',
+    '¡Felicidades en tu día, querida {n}! 💐', '¡{n}, feliz cumpleaños! 🎈', '¡Un abrazo enorme en tu cumpleaños, {n}! 🤗',
+    '¡Qué gusto felicitarte hoy, {n}! 🌸', '¡Feliz, feliz cumpleaños, {n}! ✨', '¡Muchísimas felicidades, {n}! 🎊',
+    '¡Arriba la cumpleañera! 🎉 Felicidades, {n}.', '¡{n}, que tengas un cumpleaños precioso! 🌷', '¡Feliz vuelta al sol, {n}! ☀️'
+  ];
+  var DESEOS = [
+    'Que este nuevo año de vida te llene de salud, alegría y muchas bendiciones.',
+    'Te deseo un día lleno de cariño, risas y momentos bonitos con tu familia.',
+    'Que se cumplan todos tus deseos y que este año sea de los mejores.',
+    'Gracias por todo lo que aportas al grupo; que hoy te consientan mucho.',
+    'Que la pases increíble y recibas todo el amor que das.',
+    'Que este año venga cargado de salud, éxitos y mucha felicidad.',
+    'Ojalá tengas un día tan especial como tú.',
+    'Te mando muchas buenas vibras para este nuevo ciclo.',
+    'Que nunca te falten motivos para sonreír.',
+    'Es un gusto coincidir contigo como vocal; que tengas un día precioso.',
+    'Que hoy te llenen de apapachos, pastel y buenos deseos.',
+    'Que este nuevo año te traiga muchas razones para celebrar.'
+  ];
+  var CIERRES = [
+    '¡Un abrazo! 🤗', '¡Te mando un fuerte abrazo! 💕', 'Con mucho cariño 🌷', '¡Que lo celebres en grande! 🥂',
+    '¡Abrazos! 🎈', '¡Pásala súper bonito! 💐', 'Un abrazo grande 💖', '¡Felicidades otra vez! 🎉', '¡Disfrútalo mucho! 🎂'
+  ];
+  function pick(arr, avoid){ var i; do { i = Math.floor(Math.random() * arr.length); } while(arr.length > 1 && i === avoid); return i; }
+  function mensaje(c){
+    var last = {};
+    try{ last = JSON.parse(localStorage.getItem('vocales-ultimo-msg') || '{}'); }catch(e){}
+    var a = pick(SALUDOS, last.a), b = pick(DESEOS, last.b), z = pick(CIERRES, last.z);
+    while(/abrazo/i.test(SALUDOS[a]) && /abrazo/i.test(CIERRES[z])) z = pick(CIERRES, last.z);
+    try{ localStorage.setItem('vocales-ultimo-msg', JSON.stringify({ a:a, b:b, z:z })); }catch(e){}
+    return SALUDOS[a].replace('{n}', firstName(c.nombre)) + ' ' + DESEOS[b] + ' ' + CIERRES[z];
   }
+  function waLink(c){ return 'https://wa.me/?text=' + encodeURIComponent(mensaje(c)); }
+  // el enlace se arma al momento de tocar el botón, así cada toque da un mensaje nuevo
+  document.addEventListener('click', function(e){
+    var a = e.target.closest('[data-felicitar]'); if(!a || !DATA) return;
+    a.href = waLink(DATA.cumples[+a.getAttribute('data-felicitar')]);
+  });
 
   /* ---------- vistas ---------- */
   var TABS = [
@@ -281,7 +319,7 @@ try{ var t = localStorage.getItem('vocales-theme'); if(t === 'dark' || t === 'li
         next.map(function(x){ return '<span>• ' + esc(x.c.nombre) + ' · Grupo ' + esc(x.c.grupo) + '</span>'; }).join('') + '</div>';
     }
     html += '<span class="count">' + whenText(first) + '</span>';
-    if(first <= 1) html += '<div class="btn-row">' + next.map(function(x){ return '<a class="btn wa" href="' + waLink(x.c) + '" target="_blank" rel="noopener">💬 Felicitar a ' + esc(firstName(x.c.nombre)) + '</a>'; }).join('') + '</div>';
+    if(first <= 1) html += '<div class="btn-row">' + next.map(function(x){ return '<a class="btn wa" href="#" data-felicitar="' + DATA.cumples.indexOf(x.c) + '" target="_blank" rel="noopener">💬 Felicitar a ' + esc(firstName(x.c.nombre)) + '</a>'; }).join('') + '</div><p class="wa-note">Cada vez que alguien toca el botón sale un mensaje diferente.</p>';
     html += '</div>';
 
     html += '<div class="actions"><button class="btn" type="button" id="ics">📅 Agregar todos a mi calendario</button></div>';
@@ -302,7 +340,7 @@ try{ var t = localStorage.getItem('vocales-theme'); if(t === 'dark' || t === 'li
           '<div class="date"><b>' + x.c.dia + '</b><i>' + MESES[x.c.mes - 1].slice(0, 3) + '</i></div>' +
           '<div class="info"><div class="name">' + esc(x.c.nombre) + '</div><div class="grp">Grupo ' + esc(x.c.grupo) + '</div></div>' +
           '<div class="when"><span class="chip ' + chip + '">' + whenText(x.n) + '</span>' +
-          (x.n <= 1 ? '<a class="mini-wa" href="' + waLink(x.c) + '" target="_blank" rel="noopener">💬 Felicitar</a>' : '') + '</div></div>';
+          (x.n <= 1 ? '<a class="mini-wa" href="#" data-felicitar="' + DATA.cumples.indexOf(x.c) + '" target="_blank" rel="noopener">💬 Felicitar</a>' : '') + '</div></div>';
       });
       html += '</div></div>';
     });
